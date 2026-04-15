@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FixIt — Admin Panel</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .adm-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    padding: 16px 28px; border-bottom: 1px solid var(--border); background: var(--dark2);
+    position: sticky; top: 0; z-index: 50; }
+  .adm-logo { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 800; }
+  .adm-logo span { color: var(--orange); }
+  .adm-tabs { display: flex; gap: 4px; }
+  .atab { background: none; border: 1px solid transparent; color: var(--muted);
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; transition: all 0.2s; }
+  .atab.on { background: rgba(255,92,0,0.1); border-color: rgba(255,92,0,0.3); color: var(--orange); }
+  .atab:hover:not(.on) { border-color: var(--border); color: var(--text); }
+  .adm-logout { background: var(--dark3); border: 1px solid var(--border); color: var(--muted);
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+  .adm-body { padding: 28px; max-width: 1200px; margin: 0 auto; }
+
+  .adm-login-wrap { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+  .adm-login-box { background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+    padding: 40px; width: 100%; max-width: 370px; text-align: center; }
+  .adm-login-box .ik { font-size: 48px; margin-bottom: 16px; }
+  .adm-login-box h2 { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 800; margin-bottom: 6px; }
+  .adm-login-box p  { color: var(--muted); font-size: 13px; margin-bottom: 28px; }
+
+  .denied-wrap { display: flex; align-items: center; justify-content: center; height: 100vh; text-align: center; color: var(--muted); }
+
+  @media (max-width: 600px) {
+    .adm-body { padding: 14px; }
+    .adm-nav  { padding: 14px 16px; }
+    .adm-tabs { order: 3; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Inline CONFIG (no external file dependency issue) ─────────────
+// Keep this in sync with assets/config.js
+const CONFIG = {
+  API_BASE        : 'http://localhost:5000',  // ← change after backend deploy
+  ADMIN_SECRET_KEY: 'fixit2024',              // ← must match URL param ?admin=
+  ADMIN_PASSWORD  : 'Admin@123',              // ← admin login password
+  OTP_EXPIRY      : 120,
+  PROVIDER: {
+    name  : 'Ramesh Kumar',
+    number: '+91 98765 43210',
+    area  : 'Authorized Service Partner'
+  }
+};
+</script>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────
+let S = { loggedIn: false, token: null, tab: 'pending' };
+
+// ── API helper ────────────────────────────────────────────────────
+async function api(path, method = 'GET', body = null) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (S.token) opts.headers['Authorization'] = `Bearer ${S.token}`;
+  if (body)    opts.body = JSON.stringify(body);
+  const res = await fetch(CONFIG.API_BASE + path, opts);
+  return res.json();
+}
+
+// ── Toast ─────────────────────────────────────────────────────────
+function toast(msg, type = '') {
+  const el = g('toast');
+  el.textContent = msg;
+  el.className   = `toast ${type} show`;
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// ── ROUTING — check URL on load ───────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  const params = new URLSearchParams(window.location.search);
+  const key    = params.get('admin');
+  if (key === null || key.trim() === '') return showDenied();
+  if (key.trim() !== CONFIG.ADMIN_SECRET_KEY.trim()) return showDenied();
+  showLogin();
+});
+
+// ── ACCESS DENIED ─────────────────────────────────────────────────
+function showDenied() {
+  g('app').innerHTML = `
+    <div class="denied-wrap">
+      <div>
+        <div style="font-size:52px;margin-bottom:14px">🚫</div>
+        <h2 style="font-family:'Syne',sans-serif;margin-bottom:8px">Access Denied</h2>
+        <p>Invalid admin URL. Please use the correct link.</p>
+      </div>
+    </div>`;
+}
+
+// ── LOGIN PAGE ─────────────────────────────────────────────────────
+function showLogin() {
+  g('app').innerHTML = `
+    <div class="adm-login-wrap">
+      <div class="adm-login-box">
+        <div class="ik">🔐</div>
+        <h2>Admin Login</h2>
+        <p>Authorized administrators only.<br>Secret URL verified ✓</p>
+        <div class="form-group" style="text-align:left">
+          <label>Password</label>
+          <input type="password" id="adm_pw" placeholder="Enter admin password"
+            onkeydown="if(event.key==='Enter')doLogin()"/>
+        </div>
+        <button class="btn-primary" id="loginBtn" onclick="doLogin()">Login →</button>
+      </div>
+    </div>`;
+}
+
+async function doLogin() {
+  const pw  = g('adm_pw').value;
+  const btn = g('loginBtn');
+  btn.innerHTML = '<span class="spinner"></span>';
+  btn.disabled  = true;
+
+  // We verify by hitting a protected endpoint — if it returns 401, password is wrong
+  S.token = pw;
+  try {
+    const res = await api('/api/admin/stats');
+    if (!res.success) throw new Error('Incorrect password');
+    S.loggedIn = true;
+    renderDash(res.stats);
+  } catch {
+    toast('Incorrect password. Please try again.', 'error');
+    S.token = null;
+    btn.textContent = 'Login →';
+    btn.disabled    = false;
+  }
+}
+
+// ── DASHBOARD ─────────────────────────────────────────────────────
+async function renderDash(stats = null) {
+  // Fetch stats if not provided
+  if (!stats) {
+    const res = await api('/api/admin/stats');
+    if (!res.success) return toast('Failed to load stats', 'error');
+    stats = res.stats;
+  }
+
+  g('app').innerHTML = `
+    <div class="adm-nav">
+      <div class="adm-logo">Fix<span>It</span>&nbsp;
+        <span style="color:var(--muted);font-size:14px;font-weight:400">Admin Panel</span>
+      </div>
+      <div class="adm-tabs">
+        <button class="atab ${S.tab==='pending'?'on':''}" onclick="switchTab('pending')">
+          ⏳ Pending
+          ${stats.pending > 0
+            ? `<span style="background:var(--orange);color:#fff;border-radius:100px;padding:1px 7px;font-size:10px;margin-left:4px">${stats.pending}</span>`
+            : ''}
+        </button>
+        <button class="atab ${S.tab==='all'?'on':''}" onclick="switchTab('all')">📋 All Bookings</button>
+      </div>
+      <button class="adm-logout" onclick="doLogout()">Logout</button>
+    </div>
+
+    <div class="adm-body">
+      <div class="stats">
+        <div class="sc"><div class="n c-yellow">${stats.pending}</div><div class="l">Pending Approval</div></div>
+        <div class="sc"><div class="n c-green">${stats.confirmed}</div><div class="l">Confirmed</div></div>
+        <div class="sc"><div class="n c-red">${stats.rejected}</div><div class="l">Rejected</div></div>
+        <div class="sc"><div class="n c-orange">${stats.today}</div><div class="l">Today's Requests</div></div>
+      </div>
+
+      ${stats.pending > 0 && S.tab === 'pending'
+        ? `<div class="alert-bar">⚠️ ${stats.pending} booking${stats.pending>1?'s':''} waiting for your approval</div>`
+        : ''}
+
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+        <h3 style="font-family:'Syne',sans-serif;font-size:18px;font-weight:700">
+          ${S.tab === 'pending' ? '⏳ Pending Bookings' : '📋 All Bookings'}
+        </h3>
+        <button onclick="exportCSV()" style="background:var(--dark3);border:1px solid var(--border);
+          color:var(--muted);padding:8px 14px;border-radius:8px;cursor:pointer;font-size:12px">
+          ⬇ Export CSV
+        </button>
+      </div>
+
+      <div id="tableArea"><div style="text-align:center;padding:40px;color:var(--muted)">Loading…</div></div>
+    </div>`;
+
+  loadTable();
+}
+
+// ── TABLE ─────────────────────────────────────────────────────────
+async function loadTable() {
+  const url = S.tab === 'pending' ? '/api/admin/bookings?status=Pending' : '/api/admin/bookings';
+  const res = await api(url);
+  if (!res.success) { g('tableArea').innerHTML = `<p style="color:var(--red);padding:20px">Failed to load bookings</p>`; return; }
+
+  const rows = res.bookings;
+  if (!rows.length) {
+    g('tableArea').innerHTML = `
+      <div class="empty">
+        <div class="ei">${S.tab==='pending' ? '✅' : '📋'}</div>
+        <p>${S.tab==='pending' ? 'No pending bookings — all clear!' : 'No bookings yet'}</p>
+      </div>`;
+    return;
+  }
+
+  g('tableArea').innerHTML = `
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>Booking ID</th><th>Customer</th><th>Mobile</th><th>Location</th>
+          <th>Service</th><th>Date</th><th>Time</th><th>Status</th>
+          ${S.tab === 'pending' ? '<th>Action</th>' : ''}
+        </tr></thead>
+        <tbody>
+          ${rows.map(b => `
+            <tr>
+              <td style="color:var(--orange);font-size:11px;white-space:nowrap">${b._id}</td>
+              <td>${b.user?.name || '—'}</td>
+              <td><a href="tel:${b.user?.mobile}" style="color:var(--green);text-decoration:none">
+                📞 ${b.user?.mobile || '—'}</a></td>
+              <td>${b.user?.city || '—'} - ${b.user?.pin || ''}<br>
+                <small style="color:var(--muted)">${b.user?.addr || ''}</small></td>
+              <td style="white-space:nowrap">${b.service?.icon} ${b.service?.name || '—'}</td>
+              <td style="white-space:nowrap">${b.slot?.date || '—'}</td>
+              <td style="white-space:nowrap">${b.slot?.time || '—'}</td>
+              <td><span class="badge ${
+                b.status==='Confirmed' ? 'b-confirmed' :
+                b.status==='Rejected'  ? 'b-rejected'  : 'b-pending'
+              }">${b.status}</span></td>
+              ${S.tab==='pending' && b.status==='Pending' ? `
+                <td><div class="acts">
+                  <button class="ba" onclick="approve('${b._id}')">✓ Approve</button>
+                  <button class="br" onclick="reject('${b._id}')">✕ Reject</button>
+                </div></td>` : S.tab==='pending' ? '<td>—</td>' : ''}
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function switchTab(t) { S.tab = t; renderDash(); }
+
+// ── APPROVE / REJECT ──────────────────────────────────────────────
+async function approve(id) {
+  if (!confirm('Approve this booking?\n\nRemember to call the customer to confirm.')) return;
+  const res = await api(`/api/admin/bookings/${id}/approve`, 'PATCH');
+  if (res.success) { toast('Booking approved ✅', 'success'); renderDash(); }
+  else toast(res.message || 'Failed to approve', 'error');
+}
+
+async function reject(id) {
+  const reason = prompt('Reason for rejection (optional):') ?? '';
+  const res = await api(`/api/admin/bookings/${id}/reject`, 'PATCH', { reason });
+  if (res.success) { toast('Booking rejected', ''); renderDash(); }
+  else toast(res.message || 'Failed to reject', 'error');
+}
+
+// ── EXPORT CSV ────────────────────────────────────────────────────
+async function exportCSV() {
+  // Use backend CSV export endpoint
+  const a = document.createElement('a');
+  a.href = `${CONFIG.API_BASE}/api/admin/bookings/export`;
+  // Pass auth via query string for direct file download
+  // (or implement a proper download with fetch + blob)
+  const res = await fetch(a.href, { headers: { Authorization: `Bearer ${S.token}` } });
+  if (!res.ok) return toast('Export failed', 'error');
+  const blob = await res.blob();
+  a.href     = URL.createObjectURL(blob);
+  a.download = 'fixit_bookings.csv';
+  a.click();
+  toast('CSV downloaded ✅', 'success');
+}
+
+// ── LOGOUT ────────────────────────────────────────────────────────
+function doLogout() { S = { loggedIn: false, token: null, tab: 'pending' }; showLogin(); }
+
+// ── Auto-refresh every 30s on pending tab ────────────────────────
+setInterval(() => { if (S.loggedIn && S.tab === 'pending') renderDash(); }, 30000);
+
+const g = id => document.getElementById(id);
+</script>
+</body>
+</html>

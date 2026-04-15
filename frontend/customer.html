@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Bookings — FixIt Services</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  /* ── PAGE LAYOUT ── */
+  .page { max-width: 680px; margin: 0 auto; padding: 40px 24px; }
+
+  /* ── LOGIN CARD ── */
+  .login-card { background: var(--card); border: 1px solid var(--border);
+    border-radius: 20px; padding: 40px 36px; text-align: center; margin-top: 20px; }
+  .login-card .icon { font-size: 52px; margin-bottom: 16px; }
+  .login-card h2 { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 800; margin-bottom: 6px; }
+  .login-card p { color: var(--muted); font-size: 14px; margin-bottom: 28px; line-height: 1.6; }
+
+  /* ── DASHBOARD HEADER ── */
+  .dash-header { display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 28px; flex-wrap: wrap; gap: 12px; }
+  .dash-header .greeting { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; }
+  .dash-header .greeting span { color: var(--orange); }
+  .dash-header .mobile-tag { font-size: 13px; color: var(--muted);
+    background: var(--dark3); border: 1px solid var(--border);
+    padding: 6px 14px; border-radius: 100px; }
+  .logout-link { background: none; border: 1px solid var(--border); color: var(--muted);
+    padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; transition: all 0.2s; }
+  .logout-link:hover { border-color: var(--red); color: var(--red); }
+
+  /* ── SUMMARY CARDS ── */
+  .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 32px; }
+  .sum-card { background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px 16px; text-align: center; }
+  .sum-card .n { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; }
+  .sum-card .l { font-size: 11px; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* ── BOOKING CARDS ── */
+  .bookings-list { display: flex; flex-direction: column; gap: 14px; }
+  .booking-card { background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px; transition: border-color 0.2s; position: relative; overflow: hidden; }
+  .booking-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+    width: 4px; border-radius: 4px 0 0 4px; }
+  .booking-card.pending::before   { background: var(--yellow); }
+  .booking-card.confirmed::before { background: var(--green); }
+  .booking-card.rejected::before  { background: var(--red); }
+  .booking-card.cancelled::before { background: var(--muted); }
+
+  .card-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; gap: 10px; }
+  .svc-info { display: flex; align-items: center; gap: 10px; }
+  .svc-emoji { font-size: 28px; }
+  .svc-name { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700; }
+  .svc-date { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .card-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .meta-item .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 3px; }
+  .meta-item .val { font-size: 13px; font-weight: 500; }
+
+  /* ── STATUS BANNER ── */
+  .status-banner { border-radius: 10px; padding: 12px 16px; font-size: 13px; line-height: 1.5; }
+  .status-banner.pending   { background: rgba(245,166,35,0.08);  border: 1px solid rgba(245,166,35,0.2);  color: var(--yellow); }
+  .status-banner.confirmed { background: rgba(0,196,140,0.08);   border: 1px solid rgba(0,196,140,0.2);   color: var(--green); }
+  .status-banner.rejected  { background: rgba(255,59,59,0.08);   border: 1px solid rgba(255,59,59,0.2);   color: var(--red); }
+  .status-banner.cancelled { background: rgba(136,136,136,0.08); border: 1px solid rgba(136,136,136,0.2); color: var(--muted); }
+
+  /* ── PROVIDER CONTACT (only on confirmed) ── */
+  .provider-box { display: flex; align-items: center; justify-content: space-between;
+    background: rgba(0,196,140,0.07); border: 1px solid rgba(0,196,140,0.2);
+    border-radius: 10px; padding: 12px 16px; margin-top: 12px; }
+  .provider-box .info .lbl { font-size: 11px; color: var(--muted); }
+  .provider-box .info .num { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 800; color: var(--green); }
+  .call-btn { background: var(--green); color: #000; border: none; padding: 8px 18px;
+    border-radius: 8px; font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700;
+    cursor: pointer; text-decoration: none; display: inline-block; }
+
+  /* ── CANCEL BUTTON ── */
+  .cancel-btn { background: none; border: 1px solid rgba(255,59,59,0.3); color: var(--red);
+    padding: 7px 14px; border-radius: 8px; font-size: 12px; cursor: pointer; transition: all 0.2s; margin-top: 12px; }
+  .cancel-btn:hover { background: rgba(255,59,59,0.1); }
+
+  /* ── BOOKING ID ── */
+  .booking-id { font-size: 10px; color: #444; margin-top: 12px; font-family: monospace; }
+
+  /* ── EMPTY STATE ── */
+  .empty-bookings { text-align: center; padding: 60px 20px; color: var(--muted); }
+  .empty-bookings .ei { font-size: 52px; margin-bottom: 16px; }
+  .empty-bookings h3 { font-family: 'Syne', sans-serif; font-size: 18px; margin-bottom: 8px; color: var(--text); }
+  .empty-bookings p { font-size: 14px; margin-bottom: 20px; }
+
+  /* ── NEW BOOKING BTN ── */
+  .new-booking-btn { display: inline-flex; align-items: center; gap: 8px;
+    background: var(--orange); color: white; border: none; padding: 12px 24px;
+    border-radius: 10px; font-family: 'Syne', sans-serif; font-size: 14px;
+    font-weight: 700; cursor: pointer; text-decoration: none; transition: all 0.2s; }
+  .new-booking-btn:hover { background: var(--orange-light); transform: translateY(-1px); }
+
+  /* ── REFRESH ── */
+  .refresh-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .refresh-row h3 { font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700; }
+  .refresh-btn { background: none; border: 1px solid var(--border); color: var(--muted);
+    padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 12px; transition: all 0.2s; }
+  .refresh-btn:hover { border-color: var(--orange); color: var(--orange); }
+  .spinning { animation: spin 1s linear infinite; display: inline-block; }
+  @keyframes spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }
+
+  @media (max-width: 500px) {
+    .page { padding: 24px 16px; }
+    .login-card { padding: 28px 20px; }
+    .summary { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .sum-card { padding: 14px 10px; }
+    .sum-card .n { font-size: 22px; }
+    .card-meta { grid-template-columns: 1fr; }
+    .dash-header { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo"><a href="index.html" style="text-decoration:none;color:inherit">Fix<span>It</span> Services</a></div>
+  <a href="index.html" style="font-size:13px;color:var(--muted);text-decoration:none">← Book a Service</a>
+</nav>
+
+<div class="page">
+  <div id="appContent"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Inline CONFIG ─────────────────────────────────────────────────
+const CONFIG = {
+  API_BASE : 'http://localhost:5000',   // ← change after backend deploy
+  OTP_EXPIRY: 120,
+  PROVIDER: {
+    name  : 'Ramesh Kumar',
+    number: '+91 98765 43210',
+    area  : 'Authorized Service Partner'
+  }
+};
+
+// ── State ─────────────────────────────────────────────────────────
+let S = {
+  mobile      : null,
+  otp         : null,
+  otpExp      : null,
+  otpTmr      : null,
+  mobileVerified: false,
+  bookings    : []
+};
+
+// ── API helper ─────────────────────────────────────────────────────
+async function api(path, method = 'GET', body = null) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(CONFIG.API_BASE + path, opts);
+  return res.json();
+}
+
+// ── Toast ──────────────────────────────────────────────────────────
+function toast(msg, type = '') {
+  const el = g('toast');
+  el.textContent = msg;
+  el.className   = `toast ${type} show`;
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// ── INIT ──────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  const saved = sessionStorage.getItem('fixit_customer_mobile');
+  if (saved) {
+    S.mobile = saved;
+    S.mobileVerified = true;
+    showDashboard();
+  } else {
+    showLoginPage();
+  }
+});
+
+// ══════════════════════════════════════════════════════════════════
+//  LOGIN PAGE
+// ══════════════════════════════════════════════════════════════════
+function showLoginPage() {
+  g('appContent').innerHTML = `
+    <div class="login-card">
+      <div class="icon">📋</div>
+      <h2>Track Your Bookings</h2>
+      <p>Enter your registered mobile number to view<br>your service request status.</p>
+
+      <div class="form-group" style="text-align:left">
+        <label>Mobile Number</label>
+        <div class="mobile-row">
+          <input id="f_mob" type="tel" placeholder="10-digit mobile number"
+            maxlength="10" oninput="onMobInput()" autocomplete="tel"/>
+          <button class="btn-otp" id="sendOtpBtn" onclick="sendOTP()" disabled>Send OTP</button>
+        </div>
+
+        <!-- Inline OTP section -->
+        <div class="otp-section" id="otpSection">
+          <div style="height:10px"></div>
+          <div class="otp-sent-note">📱 OTP sent to <span id="otpMobDisplay"></span></div>
+          <div class="otp-boxes">
+            ${[1,2,3,4,5,6].map(i=>`
+              <input type="number" id="o${i}" min="0" max="9" placeholder="·"
+                oninput="otpNxt(this,${i<6?`'o${i+1}'`:null})"
+                onkeydown="otpBk(event,${i>1?`'o${i-1}'`:null})"/>`).join('')}
+          </div>
+          <div class="otp-footer">
+            <span class="otp-countdown" id="cdown">2:00</span>
+            <div style="display:flex;gap:10px;align-items:center">
+              <button class="resend-btn" onclick="resendOTP()">Resend</button>
+              <button class="otp-verify-btn" id="verifyBtn" onclick="verifyOTP()">Verify ✓</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="verified-tick" id="verifiedTick">✅ Mobile number verified — loading your bookings…</div>
+      </div>
+    </div>`;
+}
+
+function onMobInput() {
+  g('sendOtpBtn').disabled = !/^\d{10}$/.test(g('f_mob').value.trim());
+}
+
+// ── SEND OTP ──────────────────────────────────────────────────────
+async function sendOTP() {
+  const mob = g('f_mob').value.trim();
+  if (!/^\d{10}$/.test(mob)) return toast('Enter a valid 10-digit mobile number', 'error');
+
+  g('sendOtpBtn').disabled  = true;
+  g('sendOtpBtn').innerHTML = '<span class="spinner"></span>';
+
+  try {
+    const res = await api('/api/otp/send', 'POST', { mobile: mob });
+    if (!res.success) throw new Error(res.message);
+
+    S.mobile = mob;
+    g('sendOtpBtn').textContent    = 'Resend';
+    g('sendOtpBtn').disabled       = false;
+    g('otpMobDisplay').textContent = `+91 ${mob}`;
+    g('otpSection').classList.add('open');
+    setTimeout(() => g('o1')?.focus(), 400);
+    startTimer();
+    toast('OTP sent successfully 📱', 'success');
+  } catch (err) {
+    toast(err.message || 'Failed to send OTP', 'error');
+    g('sendOtpBtn').textContent = 'Send OTP';
+    g('sendOtpBtn').disabled    = false;
+  }
+}
+
+async function resendOTP() {
+  try {
+    const res = await api('/api/otp/send', 'POST', { mobile: S.mobile });
+    if (!res.success) throw new Error(res.message);
+    [1,2,3,4,5,6].forEach(i => { const el = g(`o${i}`); if (el) el.value = ''; });
+    g('o1')?.focus();
+    startTimer();
+    toast('New OTP sent 📱', 'success');
+  } catch (err) {
+    toast(err.message || 'Failed to resend', 'error');
+  }
+}
+
+function startTimer() {
+  S.otpExp = Date.now() + CONFIG.OTP_EXPIRY * 1000;
+  clearInterval(S.otpTmr);
+  S.otpTmr = setInterval(() => {
+    const left = Math.max(0, Math.ceil((S.otpExp - Date.now()) / 1000));
+    const el   = g('cdown');
+    if (el) el.textContent = `${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;
+    if (left === 0) clearInterval(S.otpTmr);
+  }, 1000);
+}
+
+function otpNxt(el, nextId) { el.value = el.value.slice(-1); if (el.value && nextId) g(nextId)?.focus(); }
+function otpBk(e, prevId)   { if (e.key === 'Backspace' && !e.target.value && prevId) g(prevId)?.focus(); }
+
+// ── VERIFY OTP ────────────────────────────────────────────────────
+async function verifyOTP() {
+  const entered = [1,2,3,4,5,6].map(i => g(`o${i}`)?.value || '').join('');
+  if (entered.length < 6) return toast('Please enter the complete 6-digit OTP', 'error');
+
+  const btn = g('verifyBtn');
+  btn.innerHTML = '<span class="spinner"></span>';
+  btn.disabled  = true;
+
+  try {
+    const res = await api('/api/otp/verify', 'POST', { mobile: S.mobile, otp: entered });
+    if (!res.success) throw new Error(res.message);
+
+    clearInterval(S.otpTmr);
+    S.mobileVerified = true;
+
+    // Save to session so refresh doesn't log out
+    sessionStorage.setItem('fixit_customer_mobile', S.mobile);
+
+    g('otpSection').classList.remove('open');
+    g('verifiedTick').classList.add('show');
+    g('f_mob').classList.add('verified');
+
+    setTimeout(() => showDashboard(), 800);
+  } catch (err) {
+    toast(err.message || 'Verification failed', 'error');
+    btn.textContent = 'Verify ✓';
+    btn.disabled    = false;
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  DASHBOARD
+// ══════════════════════════════════════════════════════════════════
+async function showDashboard() {
+  // Show loading state first
+  g('appContent').innerHTML = `
+    <div style="text-align:center;padding:80px 20px;color:var(--muted)">
+      <div style="font-size:32px;margin-bottom:12px" class="spinning">⏳</div>
+      <p>Loading your bookings…</p>
+    </div>`;
+
+  try {
+    const res = await api(`/api/customer/bookings?mobile=${S.mobile}`);
+    if (!res.success) throw new Error(res.message);
+    S.bookings = res.bookings;
+    renderDashboard();
+  } catch (err) {
+    toast(err.message || 'Failed to load bookings', 'error');
+    g('appContent').innerHTML = `
+      <div class="empty-bookings">
+        <div class="ei">⚠️</div>
+        <h3>Could not load bookings</h3>
+        <p>${err.message || 'Please try again'}</p>
+        <button class="new-booking-btn" onclick="showDashboard()">Retry</button>
+      </div>`;
+  }
+}
+
+function renderDashboard() {
+  const bookings  = S.bookings;
+  const pending   = bookings.filter(b => b.status === 'Pending').length;
+  const confirmed = bookings.filter(b => b.status === 'Confirmed').length;
+  const rejected  = bookings.filter(b => b.status === 'Rejected' || b.status === 'Cancelled').length;
+
+  g('appContent').innerHTML = `
+    <!-- Header -->
+    <div class="dash-header">
+      <div>
+        <div class="greeting">My <span>Bookings</span></div>
+        <div style="font-size:13px;color:var(--muted);margin-top:4px">📱 +91 ${S.mobile}</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <a href="index.html" class="new-booking-btn" style="font-size:13px;padding:9px 16px">
+          + New Booking
+        </a>
+        <button class="logout-link" onclick="logout()">Logout</button>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="summary">
+      <div class="sum-card">
+        <div class="n" style="color:var(--orange)">${bookings.length}</div>
+        <div class="l">Total</div>
+      </div>
+      <div class="sum-card">
+        <div class="n" style="color:var(--yellow)">${pending}</div>
+        <div class="l">Pending</div>
+      </div>
+      <div class="sum-card">
+        <div class="n" style="color:var(--green)">${confirmed}</div>
+        <div class="l">Confirmed</div>
+      </div>
+    </div>
+
+    <!-- Bookings list -->
+    <div class="refresh-row">
+      <h3>All Requests</h3>
+      <button class="refresh-btn" onclick="refreshBookings(this)">↻ Refresh</button>
+    </div>
+
+    <div class="bookings-list" id="bookingsList">
+      ${bookings.length === 0 ? renderEmpty() : bookings.map(renderCard).join('')}
+    </div>`;
+}
+
+// ── RENDER SINGLE BOOKING CARD ────────────────────────────────────
+function renderCard(b) {
+  const status    = b.status.toLowerCase();
+  const statusMap = {
+    pending   : { icon: '⏳', text: 'Your request is under review. Admin will confirm soon.', label: 'Awaiting Confirmation' },
+    confirmed : { icon: '✅', text: 'Your booking is confirmed! The technician will visit at the scheduled time.', label: 'Confirmed' },
+    rejected  : { icon: '❌', text: b.rejectReason ? `Rejected: ${b.rejectReason}` : 'Your request was not accepted. Please book again or contact us.', label: 'Rejected' },
+    cancelled : { icon: '🚫', text: 'This booking was cancelled.', label: 'Cancelled' }
+  };
+  const st = statusMap[status] || statusMap.pending;
+
+  const submittedOn = new Date(b.createdAt).toLocaleDateString('en-IN', {
+    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+  });
+
+  return `
+    <div class="booking-card ${status}">
+      <!-- Top row -->
+      <div class="card-top">
+        <div class="svc-info">
+          <div class="svc-emoji">${b.service?.icon || '🔧'}</div>
+          <div>
+            <div class="svc-name">${b.service?.name || 'Service'}</div>
+            <div class="svc-date">Submitted: ${submittedOn}</div>
+          </div>
+        </div>
+        <span class="badge ${
+          status === 'confirmed' ? 'b-confirmed' :
+          status === 'rejected'  ? 'b-rejected'  :
+          status === 'cancelled' ? 'b-rejected'  : 'b-pending'
+        }">${st.icon} ${st.label}</span>
+      </div>
+
+      <!-- Meta grid -->
+      <div class="card-meta">
+        <div class="meta-item">
+          <div class="lbl">📅 Scheduled Date</div>
+          <div class="val">${b.slot?.date || '—'}</div>
+        </div>
+        <div class="meta-item">
+          <div class="lbl">🕐 Time Slot</div>
+          <div class="val">${b.slot?.time || '—'}</div>
+        </div>
+        <div class="meta-item">
+          <div class="lbl">📍 Location</div>
+          <div class="val">${b.user?.city || '—'} - ${b.user?.pin || ''}</div>
+        </div>
+        <div class="meta-item">
+          <div class="lbl">🏠 Address</div>
+          <div class="val" style="font-size:12px">${b.user?.addr || '—'}</div>
+        </div>
+      </div>
+
+      <!-- Status banner -->
+      <div class="status-banner ${status}">
+        ${st.icon} <strong>${st.label}:</strong> ${st.text}
+      </div>
+
+      <!-- Provider contact — only if confirmed -->
+      ${status === 'confirmed' ? `
+        <div class="provider-box">
+          <div class="info">
+            <div class="lbl">Service Provider</div>
+            <div class="num">${CONFIG.PROVIDER.number}</div>
+            <div style="font-size:11px;color:var(--muted)">${CONFIG.PROVIDER.name}</div>
+          </div>
+          <a href="tel:${CONFIG.PROVIDER.number}" class="call-btn">📞 Call Now</a>
+        </div>` : ''}
+
+      <!-- Cancel button — only if pending -->
+      ${status === 'pending' ? `
+        <div>
+          <button class="cancel-btn" onclick="cancelBooking('${b._id}')">
+            Cancel Request
+          </button>
+        </div>` : ''}
+
+      <!-- Booking ID -->
+      <div class="booking-id">Booking ID: ${b._id}</div>
+    </div>`;
+}
+
+function renderEmpty() {
+  return `
+    <div class="empty-bookings">
+      <div class="ei">📭</div>
+      <h3>No bookings yet</h3>
+      <p>You haven't booked any service with us yet.</p>
+      <a href="index.html" class="new-booking-btn">Book a Service →</a>
+    </div>`;
+}
+
+// ── CANCEL BOOKING ────────────────────────────────────────────────
+async function cancelBooking(id) {
+  if (!confirm('Are you sure you want to cancel this booking request?')) return;
+  try {
+    const res = await api(`/api/customer/bookings/${id}/cancel`, 'PATCH', { mobile: S.mobile });
+    if (!res.success) throw new Error(res.message);
+    toast('Booking cancelled successfully', 'success');
+    showDashboard();
+  } catch (err) {
+    toast(err.message || 'Failed to cancel booking', 'error');
+  }
+}
+
+// ── REFRESH ───────────────────────────────────────────────────────
+async function refreshBookings(btn) {
+  btn.innerHTML = '<span class="spinning">↻</span> Refreshing…';
+  btn.disabled  = true;
+  try {
+    const res = await api(`/api/customer/bookings?mobile=${S.mobile}`);
+    if (!res.success) throw new Error(res.message);
+    S.bookings = res.bookings;
+    renderDashboard();
+    toast('Bookings updated ✅', 'success');
+  } catch (err) {
+    toast('Failed to refresh', 'error');
+    btn.textContent = '↻ Refresh';
+    btn.disabled    = false;
+  }
+}
+
+// ── LOGOUT ────────────────────────────────────────────────────────
+function logout() {
+  sessionStorage.removeItem('fixit_customer_mobile');
+  S = { mobile: null, otp: null, otpExp: null, otpTmr: null, mobileVerified: false, bookings: [] };
+  showLoginPage();
+}
+
+// ── Auto-refresh every 60s when on dashboard ─────────────────────
+setInterval(() => {
+  if (S.mobileVerified && S.bookings !== null && g('bookingsList')) {
+    api(`/api/customer/bookings?mobile=${S.mobile}`)
+      .then(res => { if (res.success) { S.bookings = res.bookings; renderDashboard(); } })
+      .catch(() => {});
+  }
+}, 60000);
+
+const g = id => document.getElementById(id);
+</script>
+</body>
+</html>
